@@ -1,0 +1,412 @@
+import React, { useState, useRef, useEffect } from 'react';
+
+// === キャラクターデータ ===
+const characterData = {
+  "探偵": { icon: "🕵️‍♂️", color: "bg-amber-900/80", borderColor: "border-amber-700" },
+  "アメリア令嬢": { icon: "👩‍🦰", color: "bg-rose-900/80", borderColor: "border-rose-700" },
+  "怪しい影": { icon: "🎩", color: "bg-stone-800/80", borderColor: "border-stone-600" },
+  "執事バトラー": { icon: "🤵", color: "bg-slate-800/80", borderColor: "border-slate-600" },
+  "骨董屋クロウ": { icon: "🦅", color: "bg-emerald-900/80", borderColor: "border-emerald-700" },
+  "警部": { icon: "👮‍♂️", color: "bg-blue-900/80", borderColor: "border-blue-700" },
+};
+
+// === 初期シナリオデータ ===
+const initialStoryData = {
+  scene1: [
+    { speaker: "", text: "19世紀末、霧の都ロンドン。" },
+    { speaker: "", text: "ベーカー街の陰鬱な部屋に、一人の客が訪れた。" },
+    { speaker: "アメリア令嬢", text: "探偵さん、どうかお願いです。父の残した『銀の懐中時計』を探し出して……！" },
+    { speaker: "探偵", text: "ただの時計ならスコットランドヤードの仕事だ。なぜ私のところへ？" },
+    { speaker: "アメリア令嬢", text: "あれには……亡き父が研究していた、新兵器の設計図が隠されているのです。悪人の手に渡れば……" },
+    { speaker: "探偵", text: "（なるほど、厄介な事件のにおいがする）" },
+    { 
+      type: "choice", 
+      choices: [
+        { text: "屋敷の現場を調べる", nextScene: "scene_mansion" },
+        { text: "裏社会の骨董屋へ向かう", nextScene: "scene_antique" }
+      ]
+    }
+  ],
+  scene_mansion: [
+    { speaker: "", text: "アメリアの屋敷。事件現場である書斎に案内された。" },
+    { speaker: "執事バトラー", text: "探偵殿、ご足労いただき恐縮です。窓ガラスが割られ、机の引き出しがこじ開けられておりました。" },
+    { speaker: "探偵", text: "ふむ……外から割られた形跡はないな。ガラスの破片が外に落ちている。" },
+    { speaker: "アメリア令嬢", text: "それでは、内部の者の犯行と……！？" },
+    { speaker: "探偵", text: "まだ断定はできない。この屋敷で怪しい人物は見なかったか？" },
+    { 
+      type: "choice", 
+      choices: [
+        { text: "執事バトラーを問い詰める", nextScene: "scene_suspect_butler" },
+        { text: "書斎の床をルーペで調べる", nextScene: "scene_clue_floor" }
+      ]
+    }
+  ],
+  scene_antique: [
+    { speaker: "", text: "イーストエンドの薄暗い路地。怪しい品を扱う骨董屋に足を踏み入れた。" },
+    { speaker: "骨董屋クロウ", text: "へへっ、探偵の旦那。今日はどんなお探しの品で？" },
+    { speaker: "探偵", text: "とぼけるなクロウ。最近、細工の施された『銀の懐中時計』が持ち込まれなかったか？" },
+    { speaker: "骨董屋クロウ", text: "さあてねぇ……最近は物忘れがひどくていけねえ。特効薬でもあれば思い出すんだがね。" },
+    { 
+      type: "choice", 
+      choices: [
+        { text: "金貨を握らせる", nextScene: "scene_bribe" },
+        { text: "ステッキで脅しをかける", nextScene: "scene_threat" }
+      ]
+    }
+  ],
+  scene_suspect_butler: [
+    { speaker: "探偵", text: "バトラー、君の靴の裏……泥がついているな。昨夜は雨だった。どこへ行っていた？" },
+    { speaker: "執事バトラー", text: "！！……それは、裏庭の戸締りを確認しに……" },
+    { speaker: "探偵", text: "嘘をつくな。これはテムズ川沿いの赤土だ。時計を誰かに引き渡したな！" },
+    { speaker: "執事バトラー", text: "……申し訳ありません、お嬢様。借金に首が回らず、顔を隠した男に……！時計は川沿いの廃倉庫に！" },
+    { speaker: "", text: "手がかりを得た探偵は廃倉庫へと急行する！" },
+    { type: "choice", choices: [{ text: "廃倉庫へ急行する", nextScene: "scene_warehouse" }] }
+  ],
+  scene_clue_floor: [
+    { speaker: "探偵", text: "おや、絨毯に葉巻の灰が落ちている。アメリア嬢、お父上は葉巻を？" },
+    { speaker: "アメリア令嬢", text: "いいえ、父はパイプ党でした。葉巻を吸うのは……頻繁に出入りしていた、投資家のモリアーティ卿くらいです。" },
+    { speaker: "探偵", text: "なるほど、点と点が繋がってきたぞ。" },
+    { speaker: "", text: "探偵は黒幕の待つ廃倉庫へと向かうことにした。" },
+    { type: "choice", choices: [{ text: "廃倉庫へ急行する", nextScene: "scene_warehouse" }] }
+  ],
+  scene_bribe: [
+    { speaker: "探偵", text: "これで思い出したか？（金貨を机に置く）" },
+    { speaker: "骨董屋クロウ", text: "へへっ、確かに。黒ずくめの男が時計を持ち込んで来やした。だが、すぐに別の客が高値で買っていっちまった。" },
+    { speaker: "探偵", text: "別の客だと？" },
+    { speaker: "骨董屋クロウ", text: "ええ、テムズ川沿いの廃倉庫をアジトにしてる連中ですよ。気をつけてくだせえ。" },
+    { speaker: "", text: "手がかりを得た探偵は廃倉庫へと急行する！" },
+    { type: "choice", choices: [{ text: "廃倉庫へ急行する", nextScene: "scene_warehouse" }] }
+  ],
+  scene_threat: [
+    { speaker: "探偵", text: "（ステッキの刃を喉元に突きつける）さあ、思い出すんだな。" },
+    { speaker: "骨董屋クロウ", text: "ひっ！わ、わかった！言いますよ！時計は俺がスリに盗ませたんだ！" },
+    { speaker: "探偵", text: "時計はどこにある？" },
+    { speaker: "骨董屋クロウ", text: "テムズ川沿いの廃倉庫に隠してある！命だけはお助けを！" },
+    { speaker: "", text: "手がかりを得た探偵は廃倉庫へと急行する！" },
+    { type: "choice", choices: [{ text: "廃倉庫へ急行する", nextScene: "scene_warehouse" }] }
+  ],
+  scene_warehouse: [
+    { speaker: "", text: "霧に包まれたテムズ川沿いの廃倉庫。" },
+    { speaker: "怪しい影", text: "フフフ……よくここまで辿り着いたな、探偵。" },
+    { speaker: "探偵", text: "その声は……！やはりお前か。時計を返してもらおう。" },
+    { speaker: "怪しい影", text: "この設計図があれば、大英帝国を揺るがす兵器が作れる。大人しく見逃せば、莫大な富を分けてやろう。" },
+    { 
+      type: "choice", 
+      choices: [
+        { text: "取引に応じるフリをして近づく", nextScene: "scene_ending_true" },
+        { text: "問答無用で飛びかかる", nextScene: "scene_ending_bad" }
+      ]
+    }
+  ],
+  scene_ending_true: [
+    { speaker: "探偵", text: "……悪くない話だ。どれ、時計を見せてみろ。（隙を見てステッキで時計を弾き飛ばす！）" },
+    { speaker: "怪しい影", text: "ぐあっ！貴様、騙したな！" },
+    { speaker: "警部", text: "そこまでだ！スコットランドヤードだ、大人しく縛に就け！" },
+    { speaker: "", text: "あらかじめ呼んでおいた警部たちが踏み込み、犯人は捕縛された。" },
+    { speaker: "アメリア令嬢", text: "探偵さん、本当にありがとうございました！" },
+    { speaker: "探偵", text: "なに、当然の仕事をしたまでさ。霧が晴れてきたな。" },
+    { speaker: "", text: "かくしてロンドンの平和は守られた。\n【TRUE END: 霧の晴れ間】" },
+    { type: "end" }
+  ],
+  scene_ending_bad: [
+    { speaker: "探偵", text: "ふざけるな！大英帝国を舐めるなよ！（犯人に飛びかかる）" },
+    { speaker: "怪しい影", text: "愚かな……！（銃声が鳴り響く）" },
+    { speaker: "探偵", text: "ぐっ……！しまっ……た……。" },
+    { speaker: "", text: "探偵は冷たい石の床に倒れ伏した。時計は悪の手に渡ってしまった……。" },
+    { speaker: "", text: "ロンドンに再び深い霧が立ち込める。\n【BAD END: 闇に消えた真実】" },
+    { type: "end" }
+  ]
+};
+
+export default function App() {
+  const [storyData, setStoryData] = useState(initialStoryData);
+  const [currentSceneId, setCurrentSceneId] = useState('scene1');
+  const [currentLineIndex, setCurrentLineIndex] = useState(0);
+  
+  // AI連携用のステート
+  const [aiInput, setAiInput] = useState('');
+  const [isAILoading, setIsAILoading] = useState(false);
+  const [errorMsg, setErrorMsg] = useState('');
+
+  const currentScene = storyData[currentSceneId];
+  const currentLine = currentScene[currentLineIndex];
+
+  // 画面タップで進む処理
+  const handleNext = () => {
+    if (isAILoading || currentLine.type === 'choice' || currentLine.type === 'end') {
+      return;
+    }
+    if (currentLineIndex < currentScene.length - 1) {
+      setCurrentLineIndex(currentLineIndex + 1);
+    }
+  };
+
+  // 通常の選択肢をクリック
+  const handleChoiceClick = (nextSceneId) => {
+    setCurrentSceneId(nextSceneId);
+    setCurrentLineIndex(0);
+  };
+
+  // リスタート処理（データも初期化）
+  const handleRestart = () => {
+    setStoryData(initialStoryData);
+    setCurrentSceneId('scene1');
+    setCurrentLineIndex(0);
+    setAiInput('');
+    setErrorMsg('');
+  };
+
+  // ✨ Gemini APIを使用して続きを生成する処理
+  const handleAIGenerate = async (e) => {
+    e.stopPropagation();
+    if (!aiInput.trim() || isAILoading) return;
+
+    setIsAILoading(true);
+    setErrorMsg('');
+
+    try {
+      const apiKey = ""; // 実行環境から自動提供されます
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`;
+
+      // これまでの文脈を取得（現在表示しているシーンの履歴）
+      const historyText = currentScene
+        .slice(0, currentLineIndex + 1)
+        .filter(l => !l.type)
+        .map(l => `${l.speaker ? l.speaker : '地の文'}: ${l.text}`)
+        .join('\n');
+
+      // AIへの指示（システムプロンプト）
+      const systemInstruction = `あなたは19世紀末のヴィクトリア朝ロンドンを舞台にしたノベルゲームのゲームマスター兼キャラクターです。
+これまでのシナリオの文脈と、プレイヤーが自由に入力した「行動・発言」を受け取り、その結果どうなるかを描く続きのシナリオを生成してください。
+出力は必ずJSON形式にしてください。
+
+要件:
+1. "lines" 配列の中に3〜6行程度のシナリオを追加すること。
+2. "speaker" が空文字 "" の場合は「地の文（ナレーション）」として扱われます。
+3. "speaker" には既存のキャラクター（アメリア令嬢など）や、必要なら新しいキャラクター（怪しい影、警察官など）を入れても構いません。
+4. "isEnd" は、プレイヤーの行動によって物語が完結、またはゲームオーバーになった場合に true にしてください。まだ続く場合は false です。
+5. 雰囲気はミステリアスでクラシックなヴィクトリア朝のトーンを保つこと。`;
+
+      const prompt = `これまでのシナリオ:\n${historyText}\n\nプレイヤーの行動・発言:\n「${aiInput}」\n\nこの行動に対するキャラクターの反応や、次の展開を生成してください。`;
+
+      const payload = {
+        contents: [{ parts: [{ text: prompt }] }],
+        systemInstruction: { parts: [{ text: systemInstruction }] },
+        generationConfig: {
+          responseMimeType: "application/json",
+          responseSchema: {
+            type: "OBJECT",
+            properties: {
+              lines: {
+                type: "ARRAY",
+                items: {
+                  type: "OBJECT",
+                  properties: {
+                    speaker: { type: "STRING", description: "キャラクター名（地の文は空文字）" },
+                    text: { type: "STRING", description: "セリフや地の文の内容" }
+                  },
+                  required: ["speaker", "text"]
+                }
+              },
+              isEnd: { type: "BOOLEAN", description: "物語がここで終わるかどうか" }
+            },
+            required: ["lines", "isEnd"]
+          }
+        }
+      };
+
+      // API呼び出し（リトライ付き）
+      let response;
+      let delay = 1000;
+      for (let i = 0; i < 3; i++) {
+        try {
+          response = await fetch(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+          });
+          if (response.ok) break;
+          throw new Error(`HTTP error ${response.status}`);
+        } catch (err) {
+          if (i === 2) throw err;
+          await new Promise(res => setTimeout(res, delay));
+          delay *= 2;
+        }
+      }
+
+      const data = await response.json();
+      const generatedJSON = JSON.parse(data.candidates[0].content.parts[0].text);
+
+      // 新しいシーンIDを作成
+      const newSceneId = `ai_scene_${Date.now()}`;
+      
+      // 生成されたテキスト行を追加
+      const newScene = [
+        { speaker: "主人公", text: `（${aiInput}）` }, // プレイヤーの入力もログに残す
+        ...generatedJSON.lines
+      ];
+
+      // 続きがある場合は、再度選択肢ノードを追加する
+      if (generatedJSON.isEnd) {
+        newScene.push({ type: "end" });
+      } else {
+        newScene.push({
+          type: "choice",
+          choices: [
+            { text: "様子を見る", nextScene: newSceneId + "_observe" },
+            { text: "立ち去る", nextScene: "scene2_no" }
+          ]
+        });
+        // 「様子を見る」用のダミーシーンも作っておく（再度AIに入力させるため）
+        storyData[newSceneId + "_observe"] = [
+          { speaker: "", text: "どうしようか……。" },
+          { type: "choice", choices: [{ text: "やっぱり帰る", nextScene: "scene2_no" }] }
+        ];
+      }
+
+      // シナリオデータを更新して遷移
+      setStoryData(prev => ({
+        ...prev,
+        [newSceneId]: newScene
+      }));
+      
+      setAiInput('');
+      setCurrentSceneId(newSceneId);
+      setCurrentLineIndex(0);
+
+    } catch (error) {
+      console.error("AI生成エラー:", error);
+      setErrorMsg('生成に失敗しました。もう一度試してください。');
+    } finally {
+      setIsAILoading(false);
+    }
+  };
+
+  return (
+    <div className="min-h-screen bg-stone-950 flex items-center justify-center p-0 sm:p-4 font-serif select-none text-stone-200">
+      
+      <div 
+        className="w-full sm:max-w-[400px] h-[100dvh] sm:h-[800px] bg-stone-900 relative shadow-2xl sm:rounded-2xl overflow-hidden flex flex-col border-x sm:border border-stone-800 cursor-pointer"
+        onClick={handleNext}
+      >
+        {/* --- 画面上部：背景・キャラクター表示領域 --- */}
+        <div className="flex-1 bg-gradient-to-b from-stone-800 to-stone-950 relative overflow-hidden">
+          <div className="absolute inset-0 flex items-center justify-center opacity-10">
+             <span className="text-9xl">🕰️</span>
+          </div>
+
+          {currentLine.speaker && currentLine.speaker !== "" && !currentLine.type && (
+            <div className="absolute bottom-0 left-1/2 transform -translate-x-1/2 translate-y-8 transition-transform duration-300">
+              <div className="w-48 h-72 bg-gradient-to-t from-amber-900/10 to-transparent backdrop-blur-sm rounded-t-full border-t border-x border-amber-900/30 flex items-center justify-center shadow-[0_0_30px_rgba(120,53,15,0.2)]">
+                <span className="text-8xl mb-12 drop-shadow-2xl animate-pulse filter sepia">
+                  {characterData[currentLine.speaker]?.icon || "👤"}
+                </span>
+              </div>
+            </div>
+          )}
+
+          {/* ローディングオーバーレイ */}
+          {isAILoading && (
+            <div className="absolute inset-0 bg-stone-950/70 backdrop-blur-sm flex flex-col items-center justify-center z-50 animate-fade-in">
+              <div className="w-12 h-12 border-4 border-amber-600 border-t-transparent rounded-full animate-spin mb-4 shadow-[0_0_15px_rgba(217,119,6,0.5)]"></div>
+              <p className="text-amber-500 font-bold tracking-widest animate-pulse drop-shadow-md">✨ 思考を巡らせている...</p>
+            </div>
+          )}
+        </div>
+
+        {/* --- 画面下部：メッセージウィンドウ領域 --- */}
+        <div className="h-auto min-h-[280px] bg-stone-950/95 border-t-2 border-amber-900/50 p-5 flex flex-col relative z-10 shadow-[0_-10px_40px_rgba(0,0,0,0.7)] overflow-y-auto">
+          
+          {/* 装飾コーナー */}
+          <div className="absolute top-2 left-2 text-amber-900/40 text-lg">✥</div>
+          <div className="absolute top-2 right-2 text-amber-900/40 text-lg">✥</div>
+
+          {currentLine.type === 'choice' ? (
+            <div className="flex flex-col justify-center space-y-4 animate-fade-in w-full pb-4 mt-2">
+              <p className="text-sm text-stone-400 text-center mb-2 font-serif italic">如何なる選択を？</p>
+              
+              {/* 通常の選択肢 */}
+              {currentLine.choices.map((choice, index) => (
+                <button
+                  key={index}
+                  onClick={(e) => { e.stopPropagation(); handleChoiceClick(choice.nextScene); }}
+                  className="bg-stone-900/80 hover:bg-stone-800 text-stone-200 py-3 px-6 rounded-sm border border-amber-900/50 transition-all active:scale-95 text-center shadow-lg font-serif"
+                >
+                  {choice.text}
+                </button>
+              ))}
+
+              <div className="flex items-center my-2">
+                <div className="flex-1 border-t border-amber-900/30"></div>
+                <span className="px-3 text-xs text-amber-900/50 font-bold font-serif">OR</span>
+                <div className="flex-1 border-t border-amber-900/30"></div>
+              </div>
+
+              {/* ✨ AI自由入力エリア */}
+              <div className="bg-stone-900/50 p-3 rounded-sm border border-amber-900/30 shadow-inner">
+                <p className="text-xs text-amber-500/80 mb-2 font-bold tracking-wide">✨ 新たな行動を提示する</p>
+                <div className="flex flex-col gap-2">
+                  <input
+                    type="text"
+                    value={aiInput}
+                    onChange={(e) => setAiInput(e.target.value)}
+                    onClick={(e) => e.stopPropagation()}
+                    placeholder="例: ルーペで足跡を調べる"
+                    className="w-full bg-stone-950 border border-amber-900/50 text-stone-200 px-3 py-2 rounded-sm focus:outline-none focus:border-amber-600 focus:ring-1 focus:ring-amber-600 transition-all text-sm font-serif"
+                  />
+                  {errorMsg && <p className="text-red-400/80 text-xs">{errorMsg}</p>}
+                  <button
+                    onClick={handleAIGenerate}
+                    disabled={!aiInput.trim() || isAILoading}
+                    className="w-full bg-amber-900/80 hover:bg-amber-800 disabled:bg-stone-800 disabled:text-stone-600 text-amber-100 font-bold py-2 px-4 rounded-sm transition-all shadow-[0_0_10px_rgba(120,53,15,0.3)] disabled:shadow-none text-sm flex items-center justify-center gap-2 font-serif"
+                  >
+                    <span>✨ 推理を進める</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          ) : currentLine.type === 'end' ? (
+            <div className="flex flex-col items-center justify-center h-full animate-fade-in-up py-8 mt-4">
+              <p className="text-2xl text-amber-500/80 font-bold mb-8 tracking-[0.3em] font-serif">終劇</p>
+              <button
+                onClick={(e) => { e.stopPropagation(); handleRestart(); }}
+                className="bg-transparent hover:bg-amber-900/20 text-stone-300 py-3 px-8 rounded-sm border border-amber-900/50 transition-all active:scale-95 font-serif"
+              >
+                もう一度調査を始める
+              </button>
+            </div>
+          ) : (
+            <div className="flex flex-col h-full z-10 pt-2">
+              {currentLine.speaker && (
+                <div className="flex items-center self-start mb-4 animate-fade-in-up" style={{ animationDuration: '0.2s' }}>
+                  <div className={`w-10 h-10 rounded-full flex items-center justify-center mr-3 text-2xl shadow-[0_0_10px_rgba(0,0,0,0.8)] border border-amber-900/50 bg-stone-900 z-10 relative filter sepia`}>
+                    {characterData[currentLine.speaker]?.icon || "👤"}
+                  </div>
+                  <div className={`text-stone-200 text-sm font-bold px-4 py-1.5 rounded-sm -ml-4 pl-6 border border-amber-900/30 shadow-md ${characterData[currentLine.speaker]?.color || 'bg-stone-800'} font-serif`}>
+                    {currentLine.speaker}
+                  </div>
+                </div>
+              )}
+              {!currentLine.speaker && <div className="h-10 mb-4"></div>}
+
+              <div className="text-stone-300 text-lg leading-relaxed flex-1 whitespace-pre-wrap animate-fade-in font-serif tracking-wide">
+                {currentLine.text}
+              </div>
+
+              <div className="absolute bottom-4 right-5 text-amber-900/60 animate-bounce cursor-pointer text-xl">
+                ▼
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+
+      <style dangerouslySetInnerHTML={{__html: `
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+        @keyframes fadeInUp { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        .animate-fade-in { animation: fadeIn 0.3s ease-out forwards; }
+        .animate-fade-in-up { animation: fadeInUp 0.4s ease-out forwards; }
+      `}} />
+    </div>
+  );
+}
